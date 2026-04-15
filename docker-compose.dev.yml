@@ -1,0 +1,72 @@
+networks:
+  proxy-net:
+    external: true
+    name: ${TRAEFIK_NETWORK}
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    command: ["npm", "start"]
+    environment:
+      PORT: 3000
+      BROWSER: none
+      CHOKIDAR_USEPOLLING: "true"
+      REACT_APP_API_BASE_URL: ${REACT_APP_API_BASE_URL:-/api}
+      WDS_SOCKET_PORT: 0
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    networks:
+      - proxy-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK}"
+      - "traefik.http.routers.${APP_SLUG}-dev-frontend.rule=Host(`${DEV_APP_DOMAIN}`)"
+      - "traefik.http.routers.${APP_SLUG}-dev-frontend.entrypoints=${TRAEFIK_DEV_ENTRYPOINT:-web}"
+      - "traefik.http.routers.${APP_SLUG}-dev-frontend.service=${APP_SLUG}-dev-frontend-svc"
+      - "traefik.http.services.${APP_SLUG}-dev-frontend-svc.loadbalancer.server.port=3000"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    command: ["flask", "run", "--host=0.0.0.0", "--port=7000", "--debug"]
+    env_file:
+      - ./.env
+    environment:
+      FLASK_APP: app.py
+      FLASK_ENV: development
+      FLASK_DEBUG: "1"
+      PORT: 7000
+    volumes:
+      - ./backend:/app
+    networks:
+      - proxy-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${TRAEFIK_NETWORK}"
+      - "traefik.http.routers.${APP_SLUG}-dev-backend.rule=Host(`${DEV_APP_DOMAIN}`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.${APP_SLUG}-dev-backend.entrypoints=${TRAEFIK_DEV_ENTRYPOINT:-web}"
+      - "traefik.http.routers.${APP_SLUG}-dev-backend.priority=100"
+      - "traefik.http.routers.${APP_SLUG}-dev-backend.service=${APP_SLUG}-dev-backend-svc"
+      - "traefik.http.services.${APP_SLUG}-dev-backend-svc.loadbalancer.server.port=7000"
+
+  # Run manually with:
+  # docker compose -f docker-compose.dev.yml run --rm example_job
+  example_job:
+    build:
+      context: ./jobs/example_job
+      dockerfile: Dockerfile
+    env_file:
+      - ./.env
+    volumes:
+      - ./jobs/example_job:/app
+    networks:
+      - proxy-net
+    profiles:
+      - jobs
+
+volumes:
+  frontend_node_modules:
