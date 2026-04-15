@@ -275,4 +275,4 @@ Example:
 * main site: `APP_DOMAIN=gravvisoft.com`
 * subdomain: `APP_DOMAIN=rentals.gravvisoft.com`
 
-If you want, I can show the same exact idea for **local dev** with `DEV_APP_DOMAIN=rentals.localhost`.
+
